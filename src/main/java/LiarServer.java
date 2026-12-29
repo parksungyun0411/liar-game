@@ -19,8 +19,9 @@ class LiarServer extends Thread implements ActionListener {
     ServerUi sui;
     String msg;
     String liarTopic = "10초초과";
-    ArrayList voteList = new ArrayList();
+    VoteBox voteBox;
     boolean voting;
+    String guesser; // 제시어를 추리할 차례인 라이어. 추리 시간이 아니면 null
 
     LiarServer(ServerUi sui) {
         try {
@@ -28,7 +29,6 @@ class LiarServer extends Thread implements ActionListener {
             this.portN = sui.ui.port;
             port = Integer.parseInt(portN);
             ss = new ServerSocket(port);
-            System.out.println(ss);
             sui.setTitle("ip: " + InetAddress.getLocalHost().getHostAddress() + ", port: " + port + " 서버관리자");
         } catch (IOException | IllegalArgumentException e) {
             e.printStackTrace();
@@ -74,7 +74,6 @@ class LiarServer extends Thread implements ActionListener {
                     } else if (gameThread.isAlive() == true) {
                         dos.writeUTF("true");
                         dos.writeUTF("3초후");
-                        System.out.println("enterfalse");
                     } else if (v.size() < 8) {
                         dos.writeUTF("true");
                         OneClientModul newOcm = new OneClientModul(this);
@@ -105,15 +104,23 @@ class LiarServer extends Thread implements ActionListener {
                     sleep(1000);
                     ocm.broadcast("1초후 게임을 시작합니다.");
                     sleep(1000);
-                    voteList = new ArrayList();
                     liarTopic = "10초초과";
-                    System.out.println("겜메");
                     new GameManager(this);
                 }
             } catch (InterruptedException e) {
                 e.printStackTrace();
+            } finally {
+                sui.startBtn.setEnabled(true); // 게임이 예외로 끝나도 다시 시작할 수 있게 한다
             }
         }
+    }
+
+    List<String> connectedIds() {
+        List<String> ids = new ArrayList<>();
+        for (OneClientModul ocm : new ArrayList<>(v)) { // 순회 중 입퇴장과 겹치지 않게 복사한다
+            ids.add(ocm.chatId);
+        }
+        return ids;
     }
 
     void sleepTh(int i) {
@@ -194,9 +201,7 @@ class OneClientModul extends Thread {                                           
             os = s.getOutputStream();
             dis = new DataInputStream(is);
             dos = new DataOutputStream(os);
-            System.out.println("ocm 입장");
             chatId = dis.readUTF();
-            System.out.println("chatId : " + chatId);
             if (chatId.equals("enterfalse")) {
                 closeAll();
             } else {
@@ -204,21 +209,17 @@ class OneClientModul extends Thread {                                           
                 Boolean checkId = true;
                 for (OneClientModul ocm : ls.v) {
                     if (ocm.chatId.equals(enterId)) {
-                        System.out.println("중복 아이디 찾는중");
                         checkId = false;
                         continue;
                     }
                 }
                 if (checkId == false) {
-                    System.out.println("중복아이디 있음");
                     dos.writeUTF("falseid");
-                    System.out.println("falseid");
                     closeAll();
                 } else if (!enterId.matches("[가-힣A-Za-z0-9]{1,10}") || enterId.startsWith("gm")) {
                     dos.writeUTF("falsename");
                     closeAll();
                 } else {
-                    System.out.println("주ㅡㅇ복아이디 없음");
                     dos.writeUTF("true");
                     joined = true;
                 }
@@ -239,16 +240,17 @@ class OneClientModul extends Thread {                                           
             while (true) {
                 msg = dis.readUTF();
                 if (msg.startsWith("liarTopic")) {
-                    if (msg != null) {
-                        ls.liarTopic = msg.substring(9);
+                    synchronized (ls) {
+                        if (chatId.equals(ls.guesser)) {
+                            ls.liarTopic = msg.substring(9);
+                            ls.guesser = null; // 추리는 한 번만 받는다
+                        }
                     }
                 } else if (msg.startsWith("cVote")) {
                     synchronized (ls) {
-                        if (ls.voting) {
-                            ls.voteList.add(msg.substring(5));
-                            if (ls.voteList.size() == ls.v.size()) {
-                                ls.gameThread.interrupt();
-                            }
+                        if (ls.voting && ls.voteBox.add(chatId, msg.substring(5))
+                                && ls.voteBox.isComplete(ls.connectedIds())) {
+                            ls.gameThread.interrupt();
                         }
                     }
                 } else if (msg.startsWith("chat")) {
@@ -273,19 +275,15 @@ class OneClientModul extends Thread {                                           
     }
 
     void broadcast(String msg) {
-        try {
-            for (OneClientModul ocm : ls.v) {
-                ocm.dos.writeUTF(msg);
-                ocm.dos.flush();
-            }
-            if (msg.startsWith("gm")) {
-                msg = msg.substring(2);
-                sui.ta.append(msg + "\n");
-                sui.sp.getVerticalScrollBar().setValue(sui.sp.getVerticalScrollBar().getMaximum());
-            } else sui.ta.append(msg + "\n");
-            sui.sp.getVerticalScrollBar().setValue(sui.sp.getVerticalScrollBar().getMaximum());
-        } catch (IOException ie) {
+        for (OneClientModul ocm : new ArrayList<>(ls.v)) { // 순회 중 입퇴장과 겹치지 않게 복사한다
+            ocm.send(msg);
         }
+        if (msg.startsWith("gm")) {
+            msg = msg.substring(2);
+            sui.ta.append(msg + "\n");
+            sui.sp.getVerticalScrollBar().setValue(sui.sp.getVerticalScrollBar().getMaximum());
+        } else sui.ta.append(msg + "\n");
+        sui.sp.getVerticalScrollBar().setValue(sui.sp.getVerticalScrollBar().getMaximum());
     }
 
     void closeAll() {

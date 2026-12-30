@@ -9,7 +9,6 @@ import java.util.*;
 
 class LiarServer extends Thread implements ActionListener {
     ServerSocket ss;
-    Socket s;
     int port = 3000;
     String portN;
     Vector<OneClientModul> v = new Vector<OneClientModul>();
@@ -42,14 +41,13 @@ class LiarServer extends Thread implements ActionListener {
         serverThread = new Thread(this);
         serverThread.start();
         this.sui = sui;
-        this.s = sui.s;
         act();
     }
 
 
     void kick() {
         String banId = String.valueOf(sui.idBox.getSelectedItem());
-        for (OneClientModul ocm : v) {
+        for (OneClientModul ocm : new ArrayList<>(v)) {
             if (ocm.chatId.equals(banId)) {
                 ocm.send("gmkicked");
                 v.remove(ocm);
@@ -65,25 +63,7 @@ class LiarServer extends Thread implements ActionListener {
         if (currentThread().equals(serverThread)) {
             try {
                 while (true) {
-                    s = ss.accept();
-                    OutputStream os = s.getOutputStream();
-                    DataOutputStream dos = new DataOutputStream(os);
-                    if (v.size() == 8) {
-                        dos.writeUTF("falsefull");
-                        s.close();
-                    } else if (gameThread.isAlive() == true) {
-                        dos.writeUTF("true");
-                        dos.writeUTF("3초후");
-                    } else if (v.size() < 8) {
-                        dos.writeUTF("true");
-                        OneClientModul newOcm = new OneClientModul(this);
-                        if (newOcm.joined) {
-                            ocm = newOcm;
-                            sui.idBox.addItem(ocm.chatId);
-                            v.add(ocm);
-                            ocm.start();
-                        }
-                    }
+                    new OneClientModul(this, ss.accept()).start();
                 }
             } catch (IOException ie) {
                 pln(port + "번 포트 사용중.");
@@ -190,46 +170,55 @@ class OneClientModul extends Thread {                                           
     DataOutputStream dos;
     String chatId;
     ServerUi sui;
-    boolean joined;
 
-    OneClientModul(LiarServer ls) {
+    OneClientModul(LiarServer ls, Socket s) {
         this.ls = ls;
-        this.s = ls.s;
+        this.s = s;
         this.sui = ls.sui;
         try {
             is = s.getInputStream();
             os = s.getOutputStream();
             dis = new DataInputStream(is);
             dos = new DataOutputStream(os);
-            chatId = dis.readUTF();
-            if (chatId.equals("enterfalse")) {
-                closeAll();
-            } else {
-                String enterId = chatId;
-                Boolean checkId = true;
-                for (OneClientModul ocm : ls.v) {
-                    if (ocm.chatId.equals(enterId)) {
-                        checkId = false;
-                        continue;
-                    }
-                }
-                if (checkId == false) {
-                    dos.writeUTF("falseid");
-                    closeAll();
-                } else if (!enterId.matches("[가-힣A-Za-z0-9]{1,10}") || enterId.startsWith("gm")) {
-                    dos.writeUTF("falsename");
-                    closeAll();
-                } else {
-                    dos.writeUTF("true");
-                    joined = true;
-                }
-            }
         } catch (IOException ie) {
         }
     }
 
     public void run() {
-        listen();
+        if (enter()) {
+            sui.idBox.addItem(chatId);
+            listen();
+        } else {
+            closeAll();
+        }
+    }
+
+    // 닉네임을 받아 입장시킨다. 거부하거나 5초 안에 닉네임이 오지 않으면 false
+    boolean enter() {
+        try {
+            s.setSoTimeout(5000);
+            chatId = dis.readUTF();
+            s.setSoTimeout(0);
+            synchronized (ls) { // 동시에 들어온 접속이 인원 상한이나 중복 검사를 같이 통과하지 않게 한다
+                String answer = "true";
+                if (ls.v.size() >= 8) {
+                    answer = "falsefull";
+                } else if (ls.gameThread.isAlive()) {
+                    answer = "3초후";
+                } else if (ls.connectedIds().contains(chatId)) {
+                    answer = "falseid";
+                } else if (!chatId.matches("[가-힣A-Za-z0-9]{1,10}") || chatId.startsWith("gm")) {
+                    answer = "falsename";
+                }
+                dos.writeUTF(answer);
+                if (!answer.equals("true")) return false;
+                ls.ocm = this;
+                ls.v.add(this);
+                return true;
+            }
+        } catch (IOException ie) {
+            return false;
+        }
     }
 
     void listen() {
@@ -266,7 +255,8 @@ class OneClientModul extends Thread {                                           
         }
     }
 
-    void send(String msg) {
+    // 여러 수신 스레드와 게임 스레드가 함께 부른다. 한 메시지를 다 쓸 때까지 다른 메시지가 끼어들지 않게 한다
+    synchronized void send(String msg) {
         try {
             dos.writeUTF(msg);
             dos.flush();

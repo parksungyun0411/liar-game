@@ -20,12 +20,10 @@ class Client implements Runnable, ActionListener {
     DataOutputStream dos;
     Socket s;
     LoginUi ui;
-    int nop;
     Vector<String> idList = new Vector<>();
     String lsnMsg, spkMsg;
     ClientUi cui;
     JFrame frame;
-    JOptionPane jop = new JOptionPane();
     Thread listenTh;
     Thread chatTimeTh;
     Action enter = new AbstractAction() {
@@ -76,44 +74,25 @@ class Client implements Runnable, ActionListener {
             dis = new DataInputStream(is);
             dos = new DataOutputStream(os);
             System.out.println("연결");
+            act();
+            dos.writeUTF(id);
             String ent = dis.readUTF();
             System.out.println(ent);
-            act();
             if (ent.equals("falsefull")) {
-                System.out.println("enterfalse");
                 JOptionPane.showMessageDialog(null, "해당 서버의 인원이 가득 찼습니다", "인원 초과", 0);
-                dos.writeUTF("enterfalse");
-                dos.flush();
+                reLogin();
+            } else if (ent.equals("falseid")) {
+                JOptionPane.showMessageDialog(null, "중복된 아이디가 있습니다.", "ID중복", 0);
+                reLogin();
+            } else if (ent.equals("falsename")) {
+                JOptionPane.showMessageDialog(null, "닉네임은 한글·영문·숫자 1~10자로 정해야 하고, gm으로 시작할 수 없습니다.", "닉네임 오류", 0);
+                reLogin();
+            } else if (ent.equals("3초후")) {
+                JOptionPane.showMessageDialog(null, "해당 서버의 게임이 시작되었습니다.", "게임 시작", 0);
                 reLogin();
             } else {
-                dos.writeUTF(id);
-                ent = dis.readUTF();
-                System.out.println(ent);
-                if (ent.equals("falseid")) {
-                    System.out.println("enterfalse");
-                    JOptionPane.showMessageDialog(null, "중복된 아이디가 있습니다.", "ID중복", 0);
-                    dos.writeUTF("enterfalse");
-                    dos.flush();
-                    reLogin();
-                } else if (ent.equals("falsename")) {
-                    JOptionPane.showMessageDialog(null, "닉네임은 한글·영문·숫자 1~10자로 정해야 하고, gm으로 시작할 수 없습니다.", "닉네임 오류", 0);
-                    dos.writeUTF("enterfalse");
-                    dos.flush();
-                    reLogin();
-                } else if (ent.equals("3초후")) {
-                    System.out.println("enterfalse");
-                    JOptionPane.showMessageDialog(null, "해당 서버의 게임이 시작되었습니다.", "게임 시작", 0);
-                    dos.writeUTF("enterfalse");
-                    dos.flush();
-                    reLogin();
-
-                } else {
-                    System.out.println("낫 폴스");
-                    dos.flush();
-                    listenTh = new Thread(this);
-                    listenTh.start();
-                }
-
+                listenTh = new Thread(this);
+                listenTh.start();
             }
         } catch (IOException ie) {
             System.out.println("Client ie: " + ie);
@@ -290,9 +269,10 @@ class Client implements Runnable, ActionListener {
                 long currentTime = System.currentTimeMillis();
                 long leftTime = endTime - currentTime;
                 long leftSeconds = (leftTime / 1000) % 60;
-                if (leftSeconds == 0) {
+                if (leftSeconds <= 0) {
                     tf.setText("");
                     timer.cancel();
+                    return;
                 }
                 tf.setText(leftSeconds + "초");
 

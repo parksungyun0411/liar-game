@@ -13,7 +13,6 @@ public class GameManager {
     ArrayList<String> topicList;
     List<String> playerList; // 시작할 때의 참가자. 도중에 나간 사람도 남아 있다.
     LiarServer ls;
-    HashSet<OneClientModul> ocmSet = new HashSet<>();
 
     GameManager(LiarServer ls) {
         this.ls = ls;
@@ -144,7 +143,6 @@ public class GameManager {
 
     void result(String str) {
         gm(str);
-        ocmSet.removeAll(ocmSet);
     }
     void gm(String str) {
         ls.ocm.broadcast("gm" + str);

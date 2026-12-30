@@ -2,7 +2,6 @@
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.Vector;
 
 class ClientUi extends JFrame {
     LoginUi ui;
@@ -10,27 +9,21 @@ class ClientUi extends JFrame {
     ////////////////////////////////////// 클라유아이 멤버↓
     JTextArea ta = new JTextArea() {
         public void paintComponent(final Graphics g) {
-            ImageIcon imageIcon = new ImageIcon("123.jpg");
+            ImageIcon imageIcon = new ImageIcon("chat_background.jpg");
             Rectangle rect = getVisibleRect();
             g.drawImage(imageIcon.getImage(), rect.x, rect.y, rect.width, rect.height, null);
             setOpaque(false);
             super.paintComponent(g);
         }
     };
-    JTextArea idTa;
     JTextField topicTf, timeTf, chatTf;
     JScrollPane sp;
-    JPanel tfP, taP, northP, endP, chatP;
+    JPanel tfP, taP, northP, chatP;
     JPanel p1, p2;
     RoundedButton endBtn = new RoundedButton("서버 나가기");
     Container cp;
     Font f = new Font("맑은 고딕", Font.BOLD, 20);
     Font f2 = new Font("맑은 고딕", Font.PLAIN, 20);
-    GridBagLayout g = new GridBagLayout();
-    GridBagConstraints gc, gc2;
-    Color c1, c2;
-    Dimension d1;
-    Vector<PanelUi> pv = new Vector<>();
     ClientUi(LoginUi ui) {
         try {
             this.ui = ui;
@@ -84,24 +77,23 @@ class ClientUi extends JFrame {
         northP.add(tfP, BorderLayout.SOUTH);
         cp.add(northP, BorderLayout.NORTH);                                      //northP
 
-        chatP = new ImagePanel("123.jpg");
+        chatP = new ImagePanel("chat_background.jpg");
         chatTf = new JTextField(30);
         chatTf.setFont(f2);
         chatTf.setBorder(javax.swing.BorderFactory.createEmptyBorder());
         chatP.add(chatTf);
-        endP = new JPanel();
         chatP.add(endBtn);
         cp.add(chatP, BorderLayout.SOUTH);                                               //chatTf
 
 
         p1 = new JPanel(new BorderLayout());
-        JLabel lb =new JLabel(new ImageIcon(getClass().getResource("asd.png")));
+        JLabel lb =new JLabel(new ImageIcon(getClass().getResource("side_panel.png")));
         //사이드패널
         p1.add(lb);
         p1.setPreferredSize(new Dimension(150, 600));
         p2 = new JPanel(new BorderLayout());
         p2.setPreferredSize(new Dimension(150, 600));
-        lb =new JLabel(new ImageIcon(getClass().getResource("asd.png")));
+        lb =new JLabel(new ImageIcon(getClass().getResource("side_panel.png")));
         p2.add(lb);
         //사이드패널 끝
 
@@ -122,37 +114,4 @@ class ClientUi extends JFrame {
         cp.add(p2, BorderLayout.EAST);
     }
 
-}
-
-class PanelUi {
-    JPanel panel;
-    JLabel imgLb;
-    JLabel idLb;
-    Font f = new Font("맑은 고딕", Font.BOLD, 20);
-    ClientUi cui;
-
-    PanelUi(ClientUi cui) {
-        this.cui = cui;
-        for (int i = 0; i < 8; i++) {
-            panel = new JPanel(new BorderLayout());
-            imgLb = new JLabel(new ImageIcon("buddy.jpg"));
-            imgLb.setName(String.valueOf(i) + "imgLb");
-            idLb = new JLabel("아이디");
-            idLb.setName(String.valueOf(i) + "idLb");
-            idLb.setFont(f);
-            idLb.setHorizontalAlignment(0);
-            idLb.setForeground(Color.black);
-            idLb.setBackground(Color.gray);
-            idLb.setOpaque(true);
-            panel.add(imgLb);
-            panel.add(idLb, BorderLayout.SOUTH);
-
-            if (cui.pv.size() < 4) {
-                cui.p1.add(panel);
-            } else if (cui.pv.size() >= 4) {
-                cui.p2.add(panel);
-            }
-            cui.pv.add(this);
-        }
-    }
 }

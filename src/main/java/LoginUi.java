@@ -34,7 +34,7 @@ class LoginUi extends JFrame implements ActionListener, Runnable {
         serverBtn = new RoundedButton("서버 생성하기");
         clientBTn = new RoundedButton("서버 입장하기");
         endBtn = new RoundedButton("종료하기");
-        p1 = new ImagePanel("mainimage진진진짜.png");
+        p1 = new ImagePanel("title.png");
         setContentPane(p1);
         p1.add(serverBtn);
         p1.add(clientBTn);
@@ -112,7 +112,7 @@ class ImagePanel extends JPanel {
 
 }
 
-class LoginDialog extends JDialog implements ActionListener, KeyListener { //    버튼 클릭시 생성되는 창          todo
+class LoginDialog extends JDialog implements ActionListener, KeyListener { //    버튼 클릭시 생성되는 창
     JTextField idTf, ipTf, portTf;
     JLabel idLb, ipLb, portLb;
     JButton okBtn, noBtn, ipBtn;

@@ -4,12 +4,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.net.Socket;
 
 class ServerUi extends JFrame implements ActionListener {
     String port;
     LoginUi ui;
-    Socket s;
     /////////////////////////////////////////////서버 ui멤버
     JTextArea ta = new JTextArea();
     JTextField  chatTf;
@@ -72,27 +70,6 @@ class ServerUi extends JFrame implements ActionListener {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     }
 
-
-    /*public void sendmessage() {
-        try {
-            string text = chattf.gettext();
-            ta.append(text + "\n");
-
-
-            //프로그램 종료
-            system.exit(0);
-        else{
-                //입력된 메세지가 "/exit"가 아닐 경우( 전송할 메세지인 경우)
-                //클라이언트에게 메세지 전송
-                dos.writeutf(text);
-
-                //초기화 및 커서요청
-                chattf.settext("");
-                chattf.requestfocus();
-            }
-        } catch (ioexception e) {
-        }
-    }*/
     void act() {
         endBtn.addActionListener(this);
         clearBtn.addActionListener(this);

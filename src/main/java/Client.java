@@ -26,6 +26,7 @@ class Client implements Runnable, ActionListener {
     JFrame frame;
     Thread listenTh;
     Thread chatTimeTh;
+    VoteDialog voteDialog; // 열려 있는 투표 창. 이벤트 스레드에서만 쓴다
     Action enter = new AbstractAction() {
         @Override
         public void actionPerformed(ActionEvent e) {
@@ -160,7 +161,11 @@ class Client implements Runnable, ActionListener {
                 cui.chatTf.addActionListener(enter3);
             }
         } else if (lsnMsg.startsWith("올언락")) {
-            cui.chatTf.setEnabled(true);
+            synchronized (this) {
+                if (chatTimeTh != null) chatTimeTh.interrupt();
+                chatTimeTh = null;
+                cui.chatTf.setEnabled(true);
+            }
             cui.chatTf.setText("");
             cui.topicTf.setText("");
             cui.timeTf.setText("");
@@ -171,16 +176,30 @@ class Client implements Runnable, ActionListener {
             cui.setTitle(id + "(으)로 채팅중..(ip: " + ip + ", port: " + port + ")");
         } else if (lsnMsg.startsWith("list")) {
             idList.add(lsnMsg.substring(4));
+        } else if (lsnMsg.startsWith("voteend")) {
+            SwingUtilities.invokeLater(this::closeVote);
         } else if (lsnMsg.startsWith("vote")) {
-            System.out.println("vote입장");
-            String vote = new VoteDialog(this).getResult();
-            System.out.println(vote);
-            speak("cVote" + vote);
+            Vector<String> candidates = new Vector<>(idList);
+            SwingUtilities.invokeLater(() -> openVote(candidates)); // 수신 스레드는 창을 기다리지 않는다
         } else if (lsnMsg.startsWith("result")) {
             lsnMsg = lsnMsg.substring(6);
             new Result(this, lsnMsg);
         }
 
+    }
+
+    void openVote(Vector<String> candidates) {
+        voteDialog = new VoteDialog(this, candidates);
+        String vote = voteDialog.getResult(); // 창이 닫힐 때까지 다른 이벤트를 처리하며 기다린다
+        if (voteDialog == null) return; // 서버가 투표를 마감했다
+        voteDialog = null;
+        speak("cVote" + vote);
+    }
+
+    void closeVote() {
+        if (voteDialog == null) return;
+        voteDialog.dispose();
+        voteDialog = null;
     }
 
     @Override
@@ -236,9 +255,11 @@ class Client implements Runnable, ActionListener {
             try {
                 Thread.currentThread().sleep(10000);
             } catch (InterruptedException e) {
-                e.printStackTrace();
+                return;
             }
-            cui.chatTf.setEnabled(false);
+            synchronized (this) { // 막 풀린 채팅을 다시 잠그지 않게 한다
+                if (Thread.currentThread().equals(chatTimeTh)) cui.chatTf.setEnabled(false);
+            }
         }
     }
 
@@ -268,7 +289,7 @@ class Client implements Runnable, ActionListener {
 
                 long currentTime = System.currentTimeMillis();
                 long leftTime = endTime - currentTime;
-                long leftSeconds = (leftTime / 1000) % 60;
+                long leftSeconds = (leftTime + 999) / 1000; // 9.99초 남았을 때 9초가 아니라 10초로 올린다
                 if (leftSeconds <= 0) {
                     tf.setText("");
                     timer.cancel();

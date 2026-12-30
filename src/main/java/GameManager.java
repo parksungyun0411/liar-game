@@ -27,17 +27,26 @@ public class GameManager {
                 ocm.send("gmtopic:" + topic);
             }
         }
-        oneChat();
-        vote();
-        liarSelect();
-        unlockAll();
+        try {
+            oneChat();
+            vote();
+            liarSelect();
+        } finally {
+            unlockAll();
+        }
     }
 
     void lockChat() {
+        synchronized (ls) {
+            ls.chatLocked = true;
+        }
         gm("채팅락");
     }
 
     void unlockAll() {
+        synchronized (ls) {
+            ls.chatLocked = false;
+        }
         gm("올언락");
     }
 
@@ -51,8 +60,16 @@ public class GameManager {
         for (String id : order) {
             if (!ls.connectedIds().contains(id)) continue; // 도중에 나간 사람은 건너뛴다
             ls.ocm.broadcast(id + "님이 입력중입니다.");
+            letSpeak(id);
             gm("채팅언락" + id);
             ls.sleepTh(10);
+        }
+        letSpeak(null);
+    }
+
+    void letSpeak(String id) {
+        synchronized (ls) {
+            ls.speaker = id;
         }
     }
 
@@ -100,6 +117,7 @@ public class GameManager {
             ls.voting = false;
             Thread.interrupted(); // 마감 직전에 들어온 표의 interrupt 가 라이어 추리 대기를 끊지 않게 지운다
         }
+        gm("voteend");
     }
 
     void liarSelect() {
@@ -108,6 +126,7 @@ public class GameManager {
         if (liar.equals(voteId)) {
             synchronized (ls) {
                 ls.guesser = liar;
+                ls.speaker = liar;
             }
             gm("votecom" + voteId);
             ls.ocm.broadcast("라이어를 찾았습니다.");
@@ -116,6 +135,7 @@ public class GameManager {
             ls.sleepTh(10);
             synchronized (ls) {
                 ls.guesser = null;
+                ls.speaker = null;
                 liarTopic = ls.liarTopic;
             }
         } else {

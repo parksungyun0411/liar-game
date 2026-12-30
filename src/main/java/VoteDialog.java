@@ -5,29 +5,30 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.Vector;
 
 class VoteDialog extends JDialog implements ActionListener,ListSelectionListener{
 
     JList<String> voteList;
     JFrame frame;
     ClientUi clientUi;
-    Client c;
+    Vector<String> candidates;
     JPanel vPanel,p1;
     RoundedButton vButton = new RoundedButton("투표하기");
     String result;
 
 
-    VoteDialog(Client c) {
+    VoteDialog(Client c, Vector<String> candidates) {
         super(c.cui, "투표하기", true);
         this.clientUi = c.cui;
-        this.c=c;
+        this.candidates = candidates;
         this.frame = c.frame;
 
     }
 
     String getResult() {
 
-        voteList = new JList<>(c.idList);
+        voteList = new JList<>(candidates);
         voteList.setVisibleRowCount(4);
         voteList.setSelectedIndex(0);
         vPanel = new JPanel();
@@ -63,14 +64,14 @@ class VoteDialog extends JDialog implements ActionListener,ListSelectionListener
     public void actionPerformed(ActionEvent e) {
         if (e.getSource().equals(vButton)) {
             int index = voteList.getSelectedIndex();
-            result = c.idList.get(index);
+            result = candidates.get(index);
         }
 
         dispose();
     }
     public void valueChanged(ListSelectionEvent e) {
         int index = voteList.getSelectedIndex();
-        result = c.idList.get(index);
+        result = candidates.get(index);
     }
     void setUi(){
         setSize(300, 190);

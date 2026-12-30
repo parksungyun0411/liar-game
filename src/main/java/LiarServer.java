@@ -6,6 +6,7 @@ import java.awt.event.ActionListener;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.util.Timer;
 
 class LiarServer extends Thread implements ActionListener {
     ServerSocket ss;
@@ -21,6 +22,8 @@ class LiarServer extends Thread implements ActionListener {
     VoteBox voteBox;
     boolean voting;
     String guesser; // 제시어를 추리할 차례인 라이어. 추리 시간이 아니면 null
+    boolean chatLocked;
+    String speaker; // 채팅이 잠긴 동안 한마디 할 수 있는 사람. 없으면 null
 
     LiarServer(ServerUi sui) {
         try {
@@ -49,8 +52,8 @@ class LiarServer extends Thread implements ActionListener {
         String banId = String.valueOf(sui.idBox.getSelectedItem());
         for (OneClientModul ocm : new ArrayList<>(v)) {
             if (ocm.chatId.equals(banId)) {
+                v.remove(ocm); // 먼저 빼야 수신 스레드가 퇴장 안내를 또 보내지 않는다
                 ocm.send("gmkicked");
-                v.remove(ocm);
                 ocm.broadcast(ocm.chatId + "님이 강퇴당했습니다..");
                 ocm.closeAll();
                 break;
@@ -101,6 +104,19 @@ class LiarServer extends Thread implements ActionListener {
             ids.add(ocm.chatId);
         }
         return ids;
+    }
+
+    // 남아 있는 참가자가 모두 투표했으면 기다리지 않고 마감한다
+    synchronized void endVoteIfComplete() {
+        if (voting && voteBox.isComplete(connectedIds())) gameThread.interrupt();
+    }
+
+    // 채팅이 잠겨 있으면 차례인 사람의 첫마디만 전달한다
+    synchronized boolean mayChat(String id) {
+        if (!chatLocked) return true;
+        if (!id.equals(speaker)) return false;
+        speaker = null;
+        return true;
     }
 
     void sleepTh(int i) {
@@ -195,10 +211,17 @@ class OneClientModul extends Thread {                                           
 
     // 닉네임을 받아 입장시킨다. 거부하거나 5초 안에 닉네임이 오지 않으면 false
     boolean enter() {
+        // setSoTimeout 은 읽을 때마다 다시 세므로 조금씩 보내면 늘어난다. 전체 시간을 따로 잰다
+        Timer deadline = new Timer(true);
+        deadline.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                closeAll();
+            }
+        }, 5000);
         try {
-            s.setSoTimeout(5000);
             chatId = dis.readUTF();
-            s.setSoTimeout(0);
+            deadline.cancel();
             synchronized (ls) { // 동시에 들어온 접속이 인원 상한이나 중복 검사를 같이 통과하지 않게 한다
                 String answer = "true";
                 if (ls.v.size() >= 8) {
@@ -217,6 +240,7 @@ class OneClientModul extends Thread {                                           
                 return true;
             }
         } catch (IOException ie) {
+            deadline.cancel();
             return false;
         }
     }
@@ -237,18 +261,17 @@ class OneClientModul extends Thread {                                           
                     }
                 } else if (msg.startsWith("cVote")) {
                     synchronized (ls) {
-                        if (ls.voting && ls.voteBox.add(chatId, msg.substring(5))
-                                && ls.voteBox.isComplete(ls.connectedIds())) {
-                            ls.gameThread.interrupt();
-                        }
+                        if (ls.voting && ls.voteBox.add(chatId, msg.substring(5))) ls.endVoteIfComplete();
                     }
-                } else if (msg.startsWith("chat")) {
+                } else if (msg.startsWith("chat") && ls.mayChat(chatId)) {
                     broadcast(chatId + ">> " + msg.substring(4));
                 }
             }
         } catch (IOException ie) {
-            ls.v.remove(this);
-            broadcast(chatId + " 님이 퇴장하셨습니다. (현재 인원: " + ls.v.size() + "명)");
+            if (ls.v.remove(this)) { // 강퇴당한 사람은 이미 빠져 있고 안내도 나갔다
+                broadcast(chatId + " 님이 퇴장하셨습니다. (현재 인원: " + ls.v.size() + "명)");
+            }
+            ls.endVoteIfComplete();
             ls.sui.idBox.removeItem(chatId);
         } finally {
             closeAll();

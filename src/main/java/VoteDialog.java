@@ -1,13 +1,11 @@
 
 
 import javax.swing.*;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.Vector;
 
-class VoteDialog extends JDialog implements ActionListener,ListSelectionListener{
+class VoteDialog extends JDialog implements ActionListener {
 
     JList<String> voteList;
     JFrame frame;
@@ -15,7 +13,7 @@ class VoteDialog extends JDialog implements ActionListener,ListSelectionListener
     Vector<String> candidates;
     JPanel vPanel,p1;
     RoundedButton vButton = new RoundedButton("투표하기");
-    String result;
+    String result; // 버튼을 눌러 투표한 이름. 창을 그냥 닫으면 null
 
 
     VoteDialog(Client c, Vector<String> candidates) {
@@ -43,7 +41,6 @@ class VoteDialog extends JDialog implements ActionListener,ListSelectionListener
         vButton.setPreferredSize(new Dimension(100,30));
         voteList.setLayoutOrientation(JList.HORIZONTAL_WRAP);
         voteList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        voteList.addListSelectionListener(this);
         vButton.setActionCommand("투표하기");
         vButton.addActionListener(this);
 
@@ -62,16 +59,9 @@ class VoteDialog extends JDialog implements ActionListener,ListSelectionListener
         return result;
     }
     public void actionPerformed(ActionEvent e) {
-        if (e.getSource().equals(vButton)) {
-            int index = voteList.getSelectedIndex();
-            result = candidates.get(index);
-        }
-
+        if (voteList.isSelectionEmpty()) return;
+        result = voteList.getSelectedValue();
         dispose();
-    }
-    public void valueChanged(ListSelectionEvent e) {
-        int index = voteList.getSelectedIndex();
-        result = candidates.get(index);
     }
     void setUi(){
         setSize(300, 190);

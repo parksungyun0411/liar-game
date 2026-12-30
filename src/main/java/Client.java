@@ -27,6 +27,7 @@ class Client implements Runnable, ActionListener {
     Thread listenTh;
     Thread chatTimeTh;
     VoteDialog voteDialog; // 열려 있는 투표 창. 이벤트 스레드에서만 쓴다
+    volatile boolean left; // 나가기 버튼으로 이미 로그인 화면에 돌아갔다
     Action enter = new AbstractAction() {
         @Override
         public void actionPerformed(ActionEvent e) {
@@ -110,8 +111,6 @@ class Client implements Runnable, ActionListener {
         } else if (lsnMsg.equals("gmkicked")) {
             s.close();
             JOptionPane.showMessageDialog(null, "관리자에 의해 강퇴당하셨습니다.", "강퇴", 0);
-            cui.dispose();
-            ui.reopen();
             return "exit";
         } else if (lsnMsg.startsWith("gm")) {
             lsnMsg = lsnMsg.substring(2);
@@ -193,7 +192,7 @@ class Client implements Runnable, ActionListener {
         String vote = voteDialog.getResult(); // 창이 닫힐 때까지 다른 이벤트를 처리하며 기다린다
         if (voteDialog == null) return; // 서버가 투표를 마감했다
         voteDialog = null;
-        speak("cVote" + vote);
+        speak("cVote" + (vote == null ? "" : vote)); // 이름이 없으면 기권이다
     }
 
     void closeVote() {
@@ -206,6 +205,7 @@ class Client implements Runnable, ActionListener {
     public void actionPerformed(ActionEvent e) {
 
         if (e.getSource().equals(cui.endBtn)) {
+            left = true; // 소켓을 닫기 전에 표시해야 수신 스레드가 끊김 안내를 띄우지 않는다
             try {
                 s.close();
             } catch (IOException ioException) {
@@ -270,7 +270,7 @@ class Client implements Runnable, ActionListener {
             return protocol();
         } catch (IOException ie) {
             System.out.println(ie);
-            JOptionPane.showMessageDialog(null, "서버와 연결이 끊겼습니다.");
+            if (!left) JOptionPane.showMessageDialog(null, "서버와 연결이 끊겼습니다.");
             return "exit";
         }
 
@@ -310,6 +310,7 @@ class Client implements Runnable, ActionListener {
             if (is != null) is.close();
             if (os != null) os.close();
             if (s != null) s.close();
+            if (left) return;
             cui.dispose();
             cui.ui.reopen();
         } catch (IOException ie) {

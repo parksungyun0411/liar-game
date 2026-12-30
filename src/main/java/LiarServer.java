@@ -170,10 +170,6 @@ class LiarServer extends Thread implements ActionListener {
     void pln(String str) {
         System.out.println(str);
     }
-
-    void p(String str) {
-        System.out.print(str);
-    }
 }                                                                                               //라이어서버
 
 

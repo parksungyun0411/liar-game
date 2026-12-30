@@ -33,7 +33,7 @@ class VoteTest {
     void nobodyIsAccusedWithoutValidVotes() {
         VoteBox box = new VoteBox(PLAYERS);
         assertEquals("", box.mostVoted());
-        assertTrue(box.add("가", "null")); // 투표 창을 닫은 기권
+        assertTrue(box.add("가", "")); // 투표 창을 닫은 기권
         assertEquals("", box.mostVoted());
     }
 

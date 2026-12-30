@@ -10,7 +10,7 @@ class VoteBox {
         this.candidates = candidates;
     }
 
-    // 참가자의 첫 표만 받는다. 후보가 아닌 이름(투표 창을 그냥 닫으면 "null"이 온다)은 기권으로 남는다.
+    // 참가자의 첫 표만 받는다. 후보가 아닌 이름은 기권으로 남는다. 투표 창을 그냥 닫으면 빈 이름이 온다.
     boolean add(String voter, String target) {
         if (!candidates.contains(voter) || votes.containsKey(voter)) return false;
         votes.put(voter, target);

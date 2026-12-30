@@ -5,7 +5,11 @@ import org.mockito.MockedStatic;
 
 import javax.swing.*;
 import java.awt.*;
-import java.io.IOException;
+import java.awt.event.ActionEvent;
+import java.io.*;
+import java.net.Socket;
+import java.util.List;
+import java.util.Vector;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -69,6 +73,70 @@ class ClientTest {
             for (OneClientModul ocm : server.v) ocm.closeAll();
             SwingUtilities.invokeAndWait(() -> dialogs[0].close());
         }
+    }
+
+    @Test
+    void leavingOnPurposeReturnsToLoginOnceWithoutANotice() throws IOException {
+        Client client = connectedClient();
+        try (MockedStatic<JOptionPane> dialogs = mockStatic(JOptionPane.class)) {
+            client.actionPerformed(new ActionEvent(client.cui.endBtn, 0, ""));
+            client.run(); // 소켓이 닫혀 읽기가 실패한다
+            dialogs.verifyNoInteractions();
+        }
+        verify(client.s, atLeastOnce()).close();
+        verify(client.ui).reopen();
+    }
+
+    @Test
+    void lostConnectionIsAnnouncedAndReturnsToLoginOnce() throws IOException {
+        Client client = connectedClient();
+        try (MockedStatic<JOptionPane> dialogs = mockStatic(JOptionPane.class)) {
+            client.run();
+            dialogs.verify(() -> JOptionPane.showMessageDialog(null, "서버와 연결이 끊겼습니다."));
+            dialogs.verifyNoMoreInteractions();
+        }
+        verify(client.cui).dispose();
+        verify(client.ui).reopen();
+    }
+
+    @Test
+    void kickedPlayerSeesTheReasonAndReturnsToLoginOnce() throws IOException {
+        Client client = connectedClient("gmkicked");
+        try (MockedStatic<JOptionPane> dialogs = mockStatic(JOptionPane.class)) {
+            client.run();
+            dialogs.verify(() -> JOptionPane.showMessageDialog(null, "관리자에 의해 강퇴당하셨습니다.", "강퇴", 0));
+            dialogs.verifyNoMoreInteractions();
+        }
+        verify(client.cui).dispose();
+        verify(client.ui).reopen();
+    }
+
+    // "null"은 쓸 수 있는 닉네임이라 기권 표시로 보내면 그 사람의 표가 된다.
+    @Test
+    void closingTheVoteWindowSendsNoName() throws IOException {
+        Client client = connectedClient();
+        ByteArrayOutputStream sent = new ByteArrayOutputStream();
+        client.dos = new DataOutputStream(sent);
+        try (MockedConstruction<VoteDialog> dialogs = mockConstruction(VoteDialog.class)) {
+            client.openVote(new Vector<>(List.of("가", "null")));
+        }
+        assertEquals("cVote", new DataInputStream(new ByteArrayInputStream(sent.toByteArray())).readUTF());
+    }
+
+    // 서버가 received 를 보낸 뒤 연결이 끊긴 클라이언트. mockStatic 은 부른 스레드에서만 듣기 때문에
+    // 수신 스레드가 하는 일(run)을 테스트 스레드에서 돌린다.
+    private Client connectedClient(String... received) throws IOException {
+        ByteArrayOutputStream fromServer = new ByteArrayOutputStream();
+        for (String msg : received) new DataOutputStream(fromServer).writeUTF(msg);
+        Client client = mock(Client.class, CALLS_REAL_METHODS);
+        client.id = "가";
+        client.s = mock(Socket.class);
+        client.dis = new DataInputStream(new ByteArrayInputStream(fromServer.toByteArray()));
+        client.cui = mock(ClientUi.class);
+        client.cui.endBtn = mock(RoundedButton.class);
+        client.ui = client.cui.ui = mock(LoginUi.class);
+        client.listenTh = Thread.currentThread();
+        return client;
     }
 
     // 창과 안내 대화상자만 가짜로 두고 실제 서버에 접속한다.

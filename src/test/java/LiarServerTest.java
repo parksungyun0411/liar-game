@@ -4,11 +4,15 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
 import java.io.*;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.*;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
@@ -26,7 +30,7 @@ class LiarServerTest {
 
         Player() throws IOException {
             players.add(this);
-            s.setSoTimeout(3000);
+            s.setSoTimeout(10000);
         }
 
         String enter(String id) throws IOException {
@@ -35,10 +39,10 @@ class LiarServerTest {
         }
     }
 
-    static LiarServer startServer() {
+    static LiarServer startServer() throws IOException {
         ServerUi sui = mock(ServerUi.class);
         sui.ui = mock(LoginUi.class);
-        sui.ui.port = "0"; // 비어 있는 포트를 쓴다
+        sui.ui.port = String.valueOf(freePort());
         sui.ta = mock(JTextArea.class);
         sui.sp = mock(JScrollPane.class, RETURNS_DEEP_STUBS);
         sui.idBox = mock(JComboBox.class);
@@ -49,8 +53,16 @@ class LiarServerTest {
         return new LiarServer(sui);
     }
 
+    // 서버에 0번 포트를 넘기면 macOS 에서는 다른 프로그램이 127.0.0.1 에 열어 둔 포트가 나올 수 있고,
+    // 그러면 테스트가 그 프로그램에 접속한다. 127.0.0.1 에서 비어 있는 포트를 먼저 골라 넘긴다.
+    private static int freePort() throws IOException {
+        try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            return probe.getLocalPort();
+        }
+    }
+
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
         server = startServer();
     }
 
@@ -89,6 +101,8 @@ class LiarServerTest {
     void connectionWithoutNicknameDoesNotBlockOthersAndIsClosed() throws IOException {
         Player silent = new Player();
         assertEquals("true", new Player().enter("나"));
+        silent.s.setSoTimeout(1);
+        assertThrows(SocketTimeoutException.class, silent.in::read); // 닉네임을 기다리는 중에 "나"가 들어왔다
         silent.s.setSoTimeout(10000);
         assertEquals(-1, silent.in.read());
     }
